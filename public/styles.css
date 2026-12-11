@@ -48,7 +48,6 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:
 .filters input,.filters select,.waitlist-form input,.waitlist-form select{background:#fffdfa;border-color:#cdbba4}
 .overline,.step-index,.market-mini{color:#6d5236}
 .tiny-pulse,.live-dot,.small-marker{background:#b68f62}
-.demo-banner{background:#fff0d7;color:#604522;border-color:#bd9962}
 .error-banner{background:#f6e6db;color:#743b20;border-color:#bf987e}
 .market-directory{padding-top:42px;padding-bottom:22px}
 .market-directory ul{display:flex;flex-wrap:wrap;gap:10px 30px;list-style:none;padding:0}

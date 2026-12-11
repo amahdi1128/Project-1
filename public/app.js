@@ -37,8 +37,6 @@ function updateStats() {
   $('stat-value').textContent=cost>=1000000?`$${(cost/1e6).toFixed(1)}M`:money.format(cost);
   $('stat-trades').textContent=String(new Set(items.map(x=>x.trade)).size);
   $('stat-date').textContent=items.length ? (items[0].date_precision==='year' ? String(items[0].permit_year) + ' (year)' : prettyDate(items[0].issue_date)) : '—';
-  const enabled=Object.keys(state.feeds).length;
-  $('update-status').textContent=`${enabled}/5 official data feeds available across four markets`;
 }
 function filter() {
   const q=$('search').value.toLowerCase().trim();
@@ -197,14 +195,20 @@ async function start() {
   }
   state.items.sort((a,b)=>b.issue_date.localeCompare(a.issue_date));
   const freshness = $('feed-freshness');
+  const delayedFeeds = [];
   for (const [market, data] of Object.entries(state.feeds)) {
     const retrieved = Date.parse(data.meta.retrieved_at);
     const date = Number.isFinite(retrieved)
       ? new Date(retrieved).toISOString().slice(0, 10) : 'unknown';
     const delayed = ['chicago', 'dc', 'philadelphia', 'sussex'].includes(market)
-      && Date.now() - retrieved > 3 * 86400000;
+      && (!Number.isFinite(retrieved) || Date.now() - retrieved > 3 * 86400000);
+    if (delayed) delayedFeeds.push(MARKETS[market]);
     freshness.append(el('li', '', `${MARKETS[market]}: ${date}${delayed ? ' (refresh delayed)' : ''}`));
   }
+  const availability = `${Object.keys(state.feeds).length}/${feeds.length} official feeds available`;
+  $('update-status').textContent = delayedFeeds.length
+    ? `${availability} · Refresh delayed: ${delayedFeeds.join(', ')}`
+    : availability;
   const failed = state.failures.map(m=>MARKETS[m]).join(', ');
   if (failed) {
     $('error-banner').hidden=false;
