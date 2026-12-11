@@ -122,3 +122,37 @@ test('all market guides are discoverable from HTML and linked to the sitemap', a
     await context.close();
   }
 });
+
+test('a delayed bundled feed uses a newer published snapshot and survives an outage', async ({ page, context }) => {
+  const localFeed = '**/data/permits.json';
+  const publishedFeed = 'https://raw.githubusercontent.com/amahdi1128/Project-1/main/public/data/permits.json';
+  let publishedAvailable = true;
+  let snapshot;
+  await interceptExternal(context);
+  await context.route(localFeed, async route => {
+    const response = await route.fetch();
+    snapshot = await response.json();
+    snapshot.meta.retrieved_at = '2020-01-01T00:00:00Z';
+    await route.fulfill({ json: snapshot });
+  });
+  await context.route(publishedFeed, async route => {
+    expect(route.request().headers().referer).toBeUndefined();
+    if (!publishedAvailable) return route.fulfill({ status: 503 });
+    await route.fulfill({
+      json: { ...snapshot, meta: { ...snapshot.meta, retrieved_at: new Date().toISOString() } },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    });
+  });
+
+  await page.goto('/');
+  const chicago = page.locator('#feed-freshness li').filter({ hasText: 'Chicago' });
+  await expect(chicago).toContainText(new Date().toISOString().slice(0, 10));
+  await expect(chicago).not.toContainText('refresh delayed');
+
+  publishedAvailable = false;
+  await page.reload();
+  await expect(chicago).toContainText('2020-01-01 (refresh delayed)');
+  await expect(page.locator('#update-status')).toContainText('Refresh delayed: Chicago');
+  await page.locator('#market').selectOption('chicago');
+  await expect(page.locator('#rows')).toContainText('Chicago');
+});

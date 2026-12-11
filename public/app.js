@@ -147,6 +147,39 @@ async function subscribe(event) {
     submit.disabled = false;
   }
 }
+const SNAPSHOT_ORIGIN = 'https://raw.githubusercontent.com/amahdi1128/Project-1/main/public/';
+const SNAPSHOT_MAX_AGE = 36 * 60 * 60 * 1000;
+
+async function fetchSnapshot(url, options) {
+  try {
+    const response = await fetch(url, options);
+    if (!response.ok) return null;
+    const data = await response.json();
+    return Array.isArray(data.items) && data.meta?.mode === 'live' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+async function loadFeed(market, path) {
+  const bundled = await fetchSnapshot(path, {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+  });
+  const bundledDate = Date.parse(bundled?.meta.retrieved_at);
+  if (Date.now() - bundledDate <= SNAPSHOT_MAX_AGE) return { market, data: bundled };
+
+  const published = await fetchSnapshot(new URL(path, SNAPSHOT_ORIGIN), {
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    signal: AbortSignal.timeout(5000),
+  });
+  const publishedDate = Date.parse(published?.meta.retrieved_at);
+  const usePublished = Number.isFinite(publishedDate)
+    && (!Number.isFinite(bundledDate) || publishedDate > bundledDate);
+  return { market, data: usePublished ? published : bundled };
+}
+
 async function start() {
   const market = new URLSearchParams(location.search).get('market');
   const selector = $('market');
@@ -178,17 +211,9 @@ async function start() {
     ['delaware', './data/delaware.json'],
     ['sussex', './data/sussex.json'],
   ];
-  const outcomes = await Promise.all(feeds.map(async ([market, path]) => {
-    try {
-      const res = await fetch(path, {cache:'no-store'});
-      if (!res.ok) throw new Error('HTTP '+res.status);
-      const data = await res.json();
-      if (!Array.isArray(data.items) || !data.meta || data.meta.mode!=='live') throw new Error('No verified live feed');
-      return {market,data};
-    } catch (error) { return {market,error:String(error)}; }
-  }));
+  const outcomes = await Promise.all(feeds.map(([market, path]) => loadFeed(market, path)));
   for (const result of outcomes) {
-    if (result.error) {state.failures.push(result.market); continue;}
+    if (!result.data) {state.failures.push(result.market); continue;}
     state.feeds[result.market] = result.data;
     const displayMarket = result.market === 'sussex' ? 'delaware' : result.market;
     state.items.push(...result.data.items.map(item=>({...item,market:displayMarket,scope:result.data.meta.scope || ''})));
