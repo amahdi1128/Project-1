@@ -1,4 +1,4 @@
-/* BuildThePulse privacy controls. Optional first-party audience measurement only after consent; no third-party ad tags installed. */
+/* BuildThePulse privacy controls. Optional first-party audience measurement only after consent. */
 (() => {
   'use strict';
   const KEY = 'buildthepulse_privacy_choice_v3';
@@ -28,7 +28,7 @@
     if (analyticsBox) analyticsBox.checked = effective(data);
     if (status) status.textContent = gpc
       ? 'Your browser privacy signal is active; optional tracking is refused.'
-      : 'Optional first-party audience measurement is '+(effective(data)?'enabled.':'off.')+' No third-party ad trackers are installed.';
+      : 'Optional first-party audience measurement is '+(effective(data)?'enabled.':'off.');
     if (banner) banner.hidden = !!data || gpc;
     document.dispatchEvent(new CustomEvent('buildthepulse:privacychange',{detail:{analyticsAllowed:effective(data)}}));
   }
